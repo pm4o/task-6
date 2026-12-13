@@ -1,0 +1,45 @@
+name: Static analysis
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: python -m pip install -r requirements.txt
+      - name: Static analysis and tests
+        shell: bash
+        run: |
+          set -eo pipefail
+          echo '# Результаты проверок' > report.md
+          check() {
+            printf '\n## %s\n\n```text\n' "$*" >> report.md
+            "$@" 2>&1 | tee -a report.md
+            printf '\n```\n\nКод возврата — %s\n' "$?" >> report.md
+          }
+
+          check black --check --diff src tests vulture_whitelist.py
+          check flake8 src --extend-ignore=CCR001
+          check flake8 src --max-cognitive-complexity=7 --select=CCR001
+          check pyrefly check
+          check vulture src vulture_whitelist.py
+          check vulture tests --ignore-names server_for_tests,return_value,side_effect
+          check bandit -r src
+          check bandit -r tests -s B101,B105
+          check python -m pytest -q
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: static-analysis
+          path: report.md
+          if-no-files-found: error
