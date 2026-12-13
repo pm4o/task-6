@@ -1,6 +1,6 @@
 import os
 import time
-import socket
+import requests
 import pytest
 from shutil import which
 from subprocess import Popen, PIPE, TimeoutExpired  # nosec B404
@@ -10,15 +10,17 @@ from uuid import uuid4
 from ru.hse.client.Client import Client
 
 
-def _wait_port(host: str, port: int, timeout_s: float = 10.0) -> None:
-    deadline = time.time() + timeout_s
-    while time.time() < deadline:
+def _wait_server(timeout_s: float = 12.0) -> None:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        time.sleep(0.1)
         try:
-            with socket.create_connection((host, port), timeout=0.3):
-                return
-        except OSError:
-            time.sleep(0.1)
-    raise RuntimeError(f"Server did not start on {host}:{port} within {timeout_s}s")
+            response = requests.get("http://127.0.0.1:7000/", timeout=1)
+        except (requests.ConnectionError, requests.Timeout):
+            continue
+        if response.status_code == 200 and "/register" in response.text:
+            return
+    raise RuntimeError("Server did not start on port 7000")
 
 
 class TestServerClientSystem:
@@ -43,7 +45,7 @@ class TestServerClientSystem:
             text=True,
         )
         try:
-            _wait_port("127.0.0.1", 7000, timeout_s=12)
+            _wait_server()
             yield "local-server"
         finally:
             try:
