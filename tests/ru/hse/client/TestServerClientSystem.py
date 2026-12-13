@@ -65,9 +65,10 @@ class TestServerClientSystem:
 
         # assert
         assert account is not None
-        assert account.active_session
+        assert isinstance(account.active_session, int)
 
-        self.client.logout(account)
+        logged_out = self.client.logout(account)
+        assert logged_out is True
 
     def test_client_login_success(self):
         # arrange
@@ -81,6 +82,7 @@ class TestServerClientSystem:
 
         # assert
         assert account is not None
-        assert account.active_session
+        assert isinstance(account.active_session, int)
 
-        self.client.logout(account)
+        logged_out = self.client.logout(account)
+        assert logged_out is True
